@@ -216,4 +216,23 @@ extension CoreTests {
         XCTAssertFalse(text.contains("> 第一条"))
         XCTAssertEqual(text.components(separatedBy: InboxFileStore.marker(b.id)).count, 2)
     }
+
+    func testInboxRemoveUndoesOnlyTheUntouchedEntry() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = InboxFileStore(fileURL: dir.appendingPathComponent("划词摘录.md"))
+        let a = record("第一条"), b = record("第二条"), c = record("第三条")
+        try store.append(a); try store.append(b); try store.append(c)
+        try XCTAssertEqual(try store.remove(b), .removed)
+        var text = try String(contentsOf: store.fileURL, encoding: .utf8)
+        XCTAssertTrue(text.hasPrefix(InboxFileStore.header))
+        XCTAssertTrue(text.contains("> 第一条")); XCTAssertTrue(text.contains("> 第三条"))
+        XCTAssertFalse(text.contains("> 第二条")); XCTAssertFalse(text.contains(InboxFileStore.marker(b.id)))
+        try XCTAssertEqual(try store.remove(b), .notFound)
+        // An entry the user edited is never deleted.
+        try text.replacingOccurrences(of: "> 第三条", with: "> 第三条（我的批注）").write(to: store.fileURL, atomically: true, encoding: .utf8)
+        try XCTAssertEqual(try store.remove(c), .modified)
+        text = try String(contentsOf: store.fileURL, encoding: .utf8)
+        XCTAssertTrue(text.contains("我的批注")); XCTAssertTrue(text.contains("> 第一条"))
+    }
 }

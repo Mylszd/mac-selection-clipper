@@ -69,4 +69,19 @@ public struct InboxFileStore {
         try handle.synchronize()
         return fileURL
     }
+
+    public enum RemoveResult: Equatable { case removed, notFound, modified }
+
+    /// Undo for a save: removes the entry this store appended for `clip`, and only if it is
+    /// still byte-for-byte what was written. An entry the user has edited is left alone
+    /// (`.modified`); one already deleted reports `.notFound`. Everything else in the file is kept.
+    public func remove(_ clip: ClipRecord, timeZone: TimeZone = .current) throws -> RemoveResult {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return .notFound }
+        let text = try String(contentsOf: fileURL, encoding: .utf8)
+        guard text.contains(Self.marker(clip.id)) else { return .notFound }
+        guard let range = text.range(of: Self.entry(for: clip, timeZone: timeZone), options: .backwards) else { return .modified }
+        var updated = text; updated.removeSubrange(range)
+        try Data(updated.utf8).write(to: fileURL, options: .atomic)
+        return .removed
+    }
 }

@@ -12,6 +12,9 @@ final class PillButton: NSView {
     var fill: NSColor = .controlAccentColor { didSet { needsDisplay = true } }
     var ink: NSColor = .white { didSet { needsDisplay = true } }
     var isEnabled = true { didSet { needsDisplay = true } }
+    /// Optional label/symbol shown while the pointer is over the button (e.g. "已存" -> "撤销").
+    var hoverLabel: String? { didSet { needsDisplay = true } }
+    var hoverSymbol: String? { didSet { needsDisplay = true } }
     private var pressed = false { didSet { needsDisplay = true } }
     private var hovering = false { didSet { needsDisplay = true } }
 
@@ -47,9 +50,10 @@ final class PillButton: NSView {
         NSBezierPath(roundedRect: bounds, xRadius: 7, yRadius: 7).fill()
 
         let color = ink.withAlphaComponent(ink.alphaComponent * alpha)
-        let text = NSAttributedString(string: label, attributes: [.font: NSFont.systemFont(ofSize: 12.5, weight: .semibold), .foregroundColor: color])
+        let showHover = hovering && isEnabled && hoverLabel != nil
+        let text = NSAttributedString(string: showHover ? hoverLabel! : label, attributes: [.font: NSFont.systemFont(ofSize: 12.5, weight: .semibold), .foregroundColor: color])
         let config = NSImage.SymbolConfiguration(pointSize: 10.5, weight: .bold).applying(.init(paletteColors: [color]))
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(config)
+        let image = NSImage(systemSymbolName: showHover ? (hoverSymbol ?? symbol) : symbol, accessibilityDescription: nil)?.withSymbolConfiguration(config)
         let textSize = text.size(), imageSize = image?.size ?? .zero, gap: CGFloat = image == nil ? 0 : 4
         var x = (bounds.width - imageSize.width - gap - textSize.width) / 2
         if let image {
@@ -61,7 +65,7 @@ final class PillButton: NSView {
 
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .button }
-    override func accessibilityLabel() -> String? { label }
+    override func accessibilityLabel() -> String? { hoverLabel.map { "\(label)，按下\($0)" } ?? label }
     override func accessibilityPerformPress() -> Bool {
         guard isEnabled, let action else { return false }
         return NSApp.sendAction(action, to: target, from: self)

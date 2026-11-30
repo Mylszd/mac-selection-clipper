@@ -77,9 +77,10 @@ There is no Dock icon. After launch you get **a bar at the bottom of the screen*
 
 - **Select**: drag-select text (or double-click a word) in any app and release the mouse; the bar shows a preview. Hover the preview to see the full text.
 - **Save** (保存): appends the clip to your clip file; the button turns into **✓ 已存** (Saved). Nothing is written unless you click Save.
+- **Undo**: saved by mistake? Hover the green 已存 button — it turns into **撤销** (Undo); click it to remove that entry from the file. The ⋯ menu also has 撤销保存 (undo save), which works for the most recent save even after you have selected something new. Only the entry the app wrote is removed, and not if you have edited it in the file since.
 - **Pin** (📌): filled blue = the bar stays above all windows. Click to unpin; other windows can then cover it, and clicking the bar brings it back. The choice is remembered.
 - **Expand** (⌃): shows the full text above the bar.
-- **More** (⋯): open the clip file, copy the full text, paste manually from the clipboard, clear the preview, pause/resume, pin/unpin, show/hide the bar, test-read the current selection, settings, quit. The menu bar icon has the same menu.
+- **More** (⋯): open the clip file, undo the last save, copy the full text, paste manually from the clipboard, clear the preview, pause/resume, pin/unpin, show/hide the bar, test-read the current selection, settings, quit. The menu bar icon has the same menu.
 - Drag the bar anywhere, or drag its left/right edge to resize (wider = more preview text; the buttons stay on the right). Position and width are remembered. The bar turns translucent while paused.
 
 ### UI labels
@@ -88,6 +89,7 @@ There is no Dock icon. After launch you get **a bar at the bottom of the screen*
 |---|---|
 | 保存 / ✓ 已存 / 授权 | Save / Saved / Grant permission |
 | 打开摘录文件 | Open clip file |
+| 撤销 / 撤销保存 | Undo / Undo the last save |
 | 复制当前全文 | Copy the full text |
 | 从剪贴板手动粘贴 | Paste from clipboard manually |
 | 清空预览 | Clear the preview |

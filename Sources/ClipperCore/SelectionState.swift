@@ -20,6 +20,7 @@ public struct SelectionState {
         invalidate(); preview = clip; isSaved = false
     }
     public mutating func markSaved(_ id: UUID) { if preview?.id == id { isSaved = true } }
+    public mutating func markUnsaved(_ id: UUID) { if preview?.id == id { isSaved = false } }
 }
 
 public enum CapturePolicy {

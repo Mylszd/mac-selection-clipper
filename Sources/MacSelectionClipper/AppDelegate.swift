@@ -42,6 +42,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var saveFailureMessage: String?
     var metaResetWork: DispatchWorkItem?
     let disk = DispatchQueue(label: "clipper.disk", qos: .userInitiated)
+    /// The most recent successful save and the file it went to, for "撤销".
+    var lastSaved: (clip: ClipRecord, store: InboxFileStore)?
+    var undoing = false
     var historyWindow: HistoryWindowController?
     var settingsWindow: SettingsWindowController?
 
@@ -248,11 +251,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             saveButton.toolTip = "打开 系统设置 → 辅助功能"
             saveButton.action = #selector(requestPermission); saveButton.isEnabled = true; return
         }
-        saveButton.action = #selector(save)
-        if state.preview != nil && state.isSaved {
-            // Stays "enabled" so it is drawn at full strength; save() ignores already-saved clips.
+        saveButton.action = #selector(save); saveButton.hoverLabel = nil; saveButton.hoverSymbol = nil
+        if let clip = state.preview, state.isSaved {
             saveButton.label = "已存"; saveButton.symbol = "checkmark"; saveButton.fill = .systemGreen.withAlphaComponent(0.2); saveButton.ink = .systemGreen
             saveButton.toolTip = "已追加到 \(inboxURL.lastPathComponent)"; saveButton.isEnabled = true
+            if lastSaved?.clip.id == clip.id, !undoing {
+                // Hovering the green button offers to take the save back.
+                saveButton.action = #selector(undoLastSave); saveButton.hoverLabel = "撤销"; saveButton.hoverSymbol = "arrow.uturn.backward"
+                saveButton.toolTip = "已追加到 \(inboxURL.lastPathComponent) · 点击撤销（从文件里删掉这条）"
+            }
         } else {
             saveButton.label = "保存"; saveButton.symbol = "plus"; saveButton.fill = .controlAccentColor; saveButton.ink = .white
             saveButton.toolTip = "追加到 \(inboxURL.lastPathComponent)"
@@ -281,6 +288,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("从剪贴板手动粘贴", #selector(manualPaste), symbol: "doc.on.clipboard")
         add("清空预览", #selector(clear), symbol: "xmark.circle", enabled: state.preview != nil)
         menu.addItem(.separator())
+        if let (clip, _) = lastSaved {
+            let flat = clip.text.split(whereSeparator: \.isNewline).joined(separator: " ")
+            add("撤销保存：\(flat.count > 16 ? String(flat.prefix(16)) + "…" : flat)", #selector(undoLastSave), symbol: "arrow.uturn.backward", enabled: !undoing)
+        }
         if !saves.failed.isEmpty { add("重试保存失败的 \(saves.failed.count) 条", #selector(retryFailedSaves), symbol: "arrow.clockwise") }
         if capture.clipboard.recovery != nil { add("处理原剪贴板备份…", #selector(handleClipboardRecovery), symbol: "exclamationmark.triangle") }
         add(capture.paused ? "恢复自动划词" : "暂停自动划词", #selector(togglePause), symbol: capture.paused ? "play.circle" : "pause.circle")
@@ -354,6 +365,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let clip = state.preview, !state.isSaved else { return }
         persist(clip)
     }
+    /// Takes back the most recent successful save (even if a newer selection is showing).
+    @objc func undoLastSave() {
+        guard let (clip, store) = lastSaved, !undoing else { return }
+        undoing = true; updateSaveButton(); showMeta("正在撤销…", sticky: true)
+        disk.async { [weak self] in
+            let result = Result { try store.remove(clip) }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.undoing = false
+                switch result {
+                case .success(.removed), .success(.notFound):
+                    if self.lastSaved?.clip.id == clip.id { self.lastSaved = nil }
+                    self.state.markUnsaved(clip.id); self.updateSaveButton()
+                    if case .success(.removed) = result { self.showMeta("已撤销：从 \(store.fileURL.lastPathComponent) 删掉了这条", tone: .success) }
+                    else { self.showMeta("文件里已经没有这条了", tone: .normal) }
+                case .success(.modified):
+                    self.updateSaveButton(); self.showMeta("这条在文件里已被改动，没有删除，请手动处理", tone: .warning)
+                case .failure(let error):
+                    self.updateSaveButton(); self.showMeta("撤销失败（\(error.localizedDescription)）", tone: .warning)
+                }
+            }
+        }
+    }
     @objc func retryFailedSaves() {
         for clip in Array(saves.failed.values) { persist(clip) }
     }
@@ -371,6 +405,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
                 if case .failure(let error) = result { self.saveFailureMessage = "\(self.saves.failed.count) 条保存失败（\(error.localizedDescription)）· 点 ⋯ 重试" }
                 else if self.saves.failed.isEmpty { self.saveFailureMessage = nil }
+                if case .success = result { self.lastSaved = (clip, target) }
                 if self.state.preview?.id == clip.id, case .success = result { self.state.markSaved(clip.id) }
                 self.updateSaveButton()
                 if case .success = result { self.showMeta("✓ 已追加到 \(target.fileURL.lastPathComponent)", tone: .success) } else { self.renderMeta() }
