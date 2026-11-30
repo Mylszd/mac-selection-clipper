@@ -49,7 +49,7 @@ These checks do **not** exercise Accessibility or real apps. Whether selection w
 ```text
 Package.swift
 Sources/ClipperCore/            pure logic, no AppKit
-  ClipRecord.swift              one captured clip (text, source app, window title, URL, time)
+  ClipRecord.swift              one captured clip (text, source app, window title, URL, time) or typed note (+ optional excerpt)
   SelectionState.swift          preview state, latest-wins sequence, CapturePolicy (privacy exclusions)
   MouseSelectionGesture.swift   tells a selection drag/double-click from an ordinary click
   SaveLedger.swift              pending/failed frozen saves, independent of the live preview
@@ -66,6 +66,7 @@ Sources/MacSelectionClipper/    the AppKit app
   AXSelectionReader.swift       Accessibility reads (see ARCHITECTURE.md)
   ClipboardFallbackReader.swift Copy-menu / ⌘C fallback with clipboard restore
   CaptureCancellation.swift     cancels superseded captures
+  NoteWindowController.swift    "记一条灵感" input window for typed notes
   SettingsWindowController.swift
   HistoryWindowController.swift legacy history window (menu entry hidden)
 Tests/CoreChecks/               test executable

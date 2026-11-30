@@ -42,6 +42,8 @@ Some apps expose no selected text through AX (WeChat, terminal emulators in some
 
 Clicking **Save** freezes the current preview (UUID + text + source) into `SaveLedger` and hands it to a serial disk queue. `InboxFileStore` appends one entry to the end of the clip file through a `FileHandle`, never rewriting existing content. The entry ends with `<!-- clip:UUID -->`, which makes retries idempotent. A failed save stays in the ledger with a retry action even after newer selections. Quitting waits for the disk queue and cancels if a save failed.
 
+**Notes.** "记一条灵感" opens a separate, ordinary key window (`NoteWindowController`), because the bar never becomes key and cannot take typing. A note is a `ClipRecord` with `sourceBundleID == "note"` and an optional `ClipExcerpt` (the bar's current selection, if the user ticks it); it goes through the same preview, ledger, append and undo path as a selection, rendered with `· 灵感` in the heading and the excerpt under `原文：`. The draft lives in memory only. Since an accessory app has no menu bar, the app installs a hidden main menu with an Edit menu so ⌘C/⌘V/⌘A/⌘Z work in its text fields.
+
 Undo (`InboxFileStore.remove`) re-renders the entry for that clip and deletes it only if that exact text is still in the file (searching from the end); an entry the user has edited is reported as modified and left alone. This is the one place the file is rewritten (atomically). Only the most recent save can be undone.
 
 If the clip file lives inside an Obsidian vault (a parent directory contains `.obsidian`), "Open clip file" uses an `obsidian://` URL; otherwise the file opens in the default app.

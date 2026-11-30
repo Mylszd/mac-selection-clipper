@@ -27,15 +27,30 @@ public struct InboxFileStore {
         func oneLine(_ s: String) -> String {
             s.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
         }
-        var source = "> 来源：\(oneLine(clip.sourceApp))"
-        if let title = clip.sourceTitle.map(oneLine), !title.isEmpty, title != oneLine(clip.sourceApp) { source += " — \(title)" }
-        if let url = clip.sourceURL.map(oneLine), !url.isEmpty { source += " · <\(url)>" }
+        func describe(_ app: String, _ title: String?, _ url: String?) -> String {
+            var s = oneLine(app)
+            if let title = title.map(oneLine), !title.isEmpty, title != oneLine(app) { s += " — \(title)" }
+            if let url = url.map(oneLine), !url.isEmpty { s += " · <\(url)>" }
+            return s
+        }
         // Quote every line so headings / rules / front-matter-like text inside the
         // selection cannot break the inbox structure.
-        let body = clip.text.trimmingCharacters(in: .newlines)
-            .components(separatedBy: "\n")
-            .map { $0.isEmpty ? ">" : "> \($0)" }
-            .joined(separator: "\n")
+        func quoted(_ text: String) -> String {
+            text.trimmingCharacters(in: .newlines)
+                .components(separatedBy: "\n")
+                .map { $0.isEmpty ? ">" : "> \($0)" }
+                .joined(separator: "\n")
+        }
+        var source: String, body = quoted(clip.text)
+        if clip.isNote {
+            source = "> 来源：手动记录"
+            if let excerpt = clip.excerpt {
+                source += " · 附摘录：\(describe(excerpt.sourceApp, excerpt.sourceTitle, excerpt.sourceURL))"
+                body += "\n\n原文：\n" + quoted(excerpt.text)
+            }
+        } else {
+            source = "> 来源：\(describe(clip.sourceApp, clip.sourceTitle, clip.sourceURL))"
+        }
         return """
 
         ### \(formatter.string(from: clip.capturedAt)) · \(oneLine(clip.sourceApp))

@@ -35,7 +35,8 @@ let cases: [(String, () throws -> Void)] = [
     ("public AX UTF16 range integrity", tests.testPublicAXUTF16RangesPreserveUnicodeAndRejectInvalidBounds),
     ("inbox entry quotes body and carries source", tests.testInboxEntryQuotesBodyAndCarriesSource),
     ("inbox append header, user edits, idempotent", tests.testInboxAppendCreatesHeaderKeepsUserEditsAndIsIdempotent),
-    ("inbox undo removes only the untouched entry", tests.testInboxRemoveUndoesOnlyTheUntouchedEntry)
+    ("inbox undo removes only the untouched entry", tests.testInboxRemoveUndoesOnlyTheUntouchedEntry),
+    ("note entry, attached excerpt, undo", tests.testNoteEntryWithAndWithoutExcerptAndUndo)
 ]
 for (name, run) in cases {
     let before = failures

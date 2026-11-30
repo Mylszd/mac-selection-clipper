@@ -7,6 +7,7 @@ English | [中文](README.zh-CN.md)
 - No hotkey, no copying first — just select
 - Native macOS app (Swift + AppKit), no third-party dependencies, **no network access**, no screenshots, no OCR
 - Every clip goes into **one** file; delete entries once you have processed them
+- Jot down your own ideas too: type a note and it lands in the same file
 - Verified in ChatGPT, WeChat, Chrome and Terminal
 
 ![The bar after selecting text in ChatGPT](docs/images/bar.png)
@@ -70,7 +71,7 @@ There is no Dock icon. After launch you get **a bar at the bottom of the screen*
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ [app icon]  ChatGPT · 14:32 · 120 chars     [+Save] [📌] [⌃] [⋯] │
+│ [app icon]  ChatGPT · 14:32 · 120 chars  [+Save] [✎] [📌] [⌃] [⋯] │
 │             one-line preview of the selection…                │
 └──────────────────────────────────────────────────────────────┘
 ```
@@ -78,9 +79,10 @@ There is no Dock icon. After launch you get **a bar at the bottom of the screen*
 - **Select**: drag-select text (or double-click a word) in any app and release the mouse; the bar shows a preview. Hover the preview to see the full text.
 - **Save** (保存): appends the clip to your clip file; the button turns into **✓ 已存** (Saved). Nothing is written unless you click Save.
 - **Undo**: saved by mistake? Hover the green 已存 button — it turns into **撤销** (Undo); click it to remove that entry from the file. The ⋯ menu also has 撤销保存 (undo save), which works for the most recent save even after you have selected something new. Only the entry the app wrote is removed, and not if you have edited it in the file since.
+- **Note** (✎, 记一条灵感): type an idea of your own and save it to the same file. A small window opens above the bar; **⌘↩** saves, **Esc** closes it (an unsaved draft is kept until you quit). If the bar is showing a selection, tick 附上当前摘录 (attach the current clip) to save your note together with that text. A saved note can be undone like a clip.
 - **Pin** (📌): filled blue = the bar stays above all windows. Click to unpin; other windows can then cover it, and clicking the bar brings it back. The choice is remembered.
 - **Expand** (⌃): shows the full text above the bar.
-- **More** (⋯): open the clip file, undo the last save, copy the full text, paste manually from the clipboard, clear the preview, pause/resume, pin/unpin, show/hide the bar, test-read the current selection, settings, quit. The menu bar icon has the same menu.
+- **More** (⋯): write a note, open the clip file, undo the last save, copy the full text, paste manually from the clipboard, clear the preview, pause/resume, pin/unpin, show/hide the bar, test-read the current selection, settings, quit. The menu bar icon has the same menu.
 - Drag the bar anywhere, or drag its left/right edge to resize (wider = more preview text; the buttons stay on the right). Position and width are remembered. The bar turns translucent while paused.
 
 ### UI labels
@@ -88,6 +90,7 @@ There is no Dock icon. After launch you get **a bar at the bottom of the screen*
 | Label | Meaning |
 |---|---|
 | 保存 / ✓ 已存 / 授权 | Save / Saved / Grant permission |
+| 记一条灵感… / 附上当前摘录 | Write a note… / Attach the current clip |
 | 打开摘录文件 | Open clip file |
 | 撤销 / 撤销保存 | Undo / Undo the last save |
 | 复制当前全文 | Copy the full text |
@@ -117,6 +120,8 @@ Each save appends one entry to the end of the file:
 
 ---
 ```
+
+A note looks the same, with `· 灵感` (idea) in the heading and `> 来源：手动记录` (typed by hand) as the source; an attached clip follows your text under `原文：` (original text).
 
 (`来源` = "source".) The app **only appends; it never rewrites existing content**. To process clips, move what you want elsewhere and delete those entries (from `###` to `---`); new clips keep being appended.
 

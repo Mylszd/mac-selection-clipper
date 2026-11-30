@@ -235,4 +235,26 @@ extension CoreTests {
         text = try String(contentsOf: store.fileURL, encoding: .utf8)
         XCTAssertTrue(text.contains("我的批注")); XCTAssertTrue(text.contains("> 第一条"))
     }
+    func testNoteEntryWithAndWithoutExcerptAndUndo() throws {
+        let utc = TimeZone(identifier: "UTC")!
+        let date = Date(timeIntervalSince1970: 0)
+        let plain = ClipRecord.note("一个想法\n### 不是标题", at: date)
+        XCTAssertTrue(plain.isNote)
+        let entry = InboxFileStore.entry(for: plain, timeZone: utc)
+        XCTAssertTrue(entry.contains("### 1970-01-01 00:00 · 灵感\n> 来源：手动记录\n\n> 一个想法\n> ### 不是标题\n"))
+        XCTAssertFalse(entry.contains("原文："))
+        let excerpt = ClipExcerpt(sourceApp: "Google Chrome", sourceTitle: "Page", sourceURL: "https://example.com", text: "原句")
+        let withQuote = ClipRecord.note("读后感", excerpt: excerpt, at: date)
+        let quoted = InboxFileStore.entry(for: withQuote, timeZone: utc)
+        XCTAssertTrue(quoted.contains("> 来源：手动记录 · 附摘录：Google Chrome — Page · <https://example.com>\n\n> 读后感\n\n原文：\n> 原句\n"))
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = InboxFileStore(fileURL: dir.appendingPathComponent("划词摘录.md"))
+        try store.append(withQuote); try store.append(withQuote)
+        let text = try String(contentsOf: store.fileURL, encoding: .utf8)
+        XCTAssertEqual(text.components(separatedBy: InboxFileStore.marker(withQuote.id)).count, 2)
+        try XCTAssertEqual(try store.remove(withQuote), .removed)
+        let after = try String(contentsOf: store.fileURL, encoding: .utf8)
+        XCTAssertFalse(after.contains("读后感")); XCTAssertTrue(after.hasPrefix(InboxFileStore.header))
+    }
 }

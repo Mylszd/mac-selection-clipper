@@ -30,6 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var textView = NSTextView()
     var expanded = false
     var pinButton: NSButton!
+    var noteButton: NSButton!
+    var noteWindow: NoteWindowController?
     var pinned: Bool {
         get { UserDefaults.standard.object(forKey: "barPinned") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "barPinned") }
@@ -69,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        buildPanel(); applyPinned(); buildMenu()
+        buildPanel(); applyPinned(); buildMenu(); buildMainMenu()
         capture.ignored = Set(UserDefaults.standard.stringArray(forKey: "ignoredApps") ?? ["com.apple.keychainaccess", "com.1password.1password", "com.agilebits.onepassword7"])
         // Default ON for a narrow allowlist of apps whose selections AX often cannot read
         // (Electron/Chromium chat & editors). Turn off in Settings at any time.
@@ -131,15 +133,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         expandButton = iconButton("chevron.up", "展开全文", #selector(toggleExpand))
         moreButton = iconButton("ellipsis.circle", "更多", #selector(showMore(_:)))
         pinButton = iconButton("pin.fill", "取消置顶", #selector(togglePin))
+        noteButton = iconButton("square.and.pencil", "记一条灵感", #selector(showNote))
 
         texts.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         // Icon + text hug the left edge; the buttons sit in the trailing gravity area so they
         // stay pinned to the right edge whatever the preview length or bar width.
         let row = NSStackView(); row.orientation = .horizontal; row.alignment = .centerY; row.spacing = 10
         row.setViews([iconView, texts], in: .leading)
-        row.setViews([saveButton, pinButton, expandButton, moreButton], in: .trailing)
+        row.setViews([saveButton, noteButton, pinButton, expandButton, moreButton], in: .trailing)
         row.edgeInsets = NSEdgeInsets(top: 0, left: 14, bottom: 0, right: 10)
-        row.setCustomSpacing(4, after: saveButton); row.setCustomSpacing(2, after: pinButton); row.setCustomSpacing(2, after: expandButton)
+        row.setCustomSpacing(4, after: saveButton); row.setCustomSpacing(2, after: noteButton); row.setCustomSpacing(2, after: pinButton); row.setCustomSpacing(2, after: expandButton)
 
         textView.isEditable = false; textView.isSelectable = true; textView.font = .systemFont(ofSize: 13)
         textView.textContainerInset = NSSize(width: 8, height: 8); textView.drawsBackground = false
@@ -235,9 +238,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateSaveButton(); renderMeta()
     }
     func renderPreview(_ clip: ClipRecord, method: String?) {
-        if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == clip.sourceBundleID }), let icon = app.icon { iconView.image = icon }
-        else { iconView.image = NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: nil) }
         iconView.contentTintColor = nil
+        if clip.isNote { iconView.image = NSImage(systemSymbolName: "lightbulb", accessibilityDescription: nil); iconView.contentTintColor = .systemYellow }
+        else if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == clip.sourceBundleID }), let icon = app.icon { iconView.image = icon }
+        else { iconView.image = NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: nil) }
         let flat = clip.text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: "  ")
         previewLabel.stringValue = flat; previewLabel.textColor = .labelColor
         previewLabel.toolTip = clip.text.count > 1500 ? String(clip.text.prefix(1500)) + "…" : clip.text
@@ -275,6 +279,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu(); menu.delegate = self
         statusItem.menu = menu
     }
+    /// Accessory apps get no menu bar, but key equivalents still route through the main menu:
+    /// without an Edit menu, ⌘C/⌘V/⌘A/⌘Z do nothing in the note and settings windows.
+    func buildMainMenu() {
+        let main = NSMenu(), editItem = NSMenuItem(), edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit; main.addItem(editItem); NSApp.mainMenu = main
+    }
     /// Shared by the status-bar menu and the bar's ⋯ button; rebuilt on open so titles reflect state.
     func fillMenu(_ menu: NSMenu, includeQuit: Bool) {
         menu.removeAllItems()
@@ -283,6 +300,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let symbol { item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
             menu.addItem(item)
         }
+        add("记一条灵感…", #selector(showNote), symbol: "square.and.pencil")
         add("打开摘录文件", #selector(openInbox), symbol: "book")
         add("复制当前全文", #selector(copyPreview), symbol: "doc.on.doc", enabled: state.preview != nil)
         add("从剪贴板手动粘贴", #selector(manualPaste), symbol: "doc.on.clipboard")
@@ -387,6 +405,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             }
         }
+    }
+    @objc func showNote() {
+        if noteWindow == nil { noteWindow = NoteWindowController(owner: self) }
+        noteWindow?.show(near: panel.frame, excerpt: state.preview)
+    }
+    /// A typed note is saved like a selection: it becomes the bar's preview (so 已存 → 撤销 works) and is appended.
+    func saveNote(_ clip: ClipRecord) {
+        capture.invalidate(); state.setManualPreview(clip); renderPreview(clip, method: nil)
+        persist(clip)
     }
     @objc func retryFailedSaves() {
         for clip in Array(saves.failed.values) { persist(clip) }
