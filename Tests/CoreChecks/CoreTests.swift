@@ -257,4 +257,55 @@ extension CoreTests {
         let after = try String(contentsOf: store.fileURL, encoding: .utf8)
         XCTAssertFalse(after.contains("读后感")); XCTAssertTrue(after.hasPrefix(InboxFileStore.header))
     }
+
+    func testNoteWithImagesAndContextWritesFilesAndUndoRemovesThem() throws {
+        let utc = TimeZone(identifier: "UTC")!
+        let date = Date(timeIntervalSince1970: 0)
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 1, 2, 3]), jpg = Data([0xFF, 0xD8, 9])
+        let context = ClipContext(app: "Google Chrome", title: "某视频", url: "https://example.com/v")
+        let note = ClipRecord.note("这里讲得好", context: context, images: [(png, "PNG"), (jpg, "jpg")], at: date)
+        XCTAssertEqual(note.imageCount, 2)
+        XCTAssertTrue(note.images![0].name.hasPrefix("1970-01-01-")); XCTAssertTrue(note.images![0].name.hasSuffix("-1.png"))
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = InboxFileStore(fileURL: dir.appendingPathComponent("视频 学习/视频 学习.md"))
+        XCTAssertEqual(store.imagesDirectory.lastPathComponent, "视频 学习-images")
+        let entry = store.entry(for: note, timeZone: utc)
+        XCTAssertTrue(entry.contains("> 来源：手动记录 · 当时在看：Google Chrome — 某视频 · <https://example.com/v>\n\n> 这里讲得好\n\n![](视频%20学习-images/\(note.images![0].name))\n\n![](视频%20学习-images/\(note.images![1].name))\n"))
+        try store.append(note); try store.append(note)
+        let first = store.imagesDirectory.appendingPathComponent(note.images![0].name)
+        try XCTAssertEqual(try Data(contentsOf: first), png)
+        var text = try String(contentsOf: store.fileURL, encoding: .utf8)
+        XCTAssertTrue(text.hasPrefix(InboxFileStore.header(title: "视频 学习")))
+        XCTAssertEqual(text.components(separatedBy: InboxFileStore.marker(note.id)).count, 2)
+        try XCTAssertEqual(try store.remove(note), .removed)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.path))
+        text = try String(contentsOf: store.fileURL, encoding: .utf8)
+        XCTAssertFalse(text.contains("这里讲得好"))
+        // Images only, no text: still a valid note and preview.
+        let picture = ClipRecord.note("  ", images: [(png, "png")], at: date)
+        XCTAssertTrue(picture.hasContent)
+        let pictureEntry = InboxFileStore.entry(for: picture, imagesFolder: "x-images", timeZone: utc)
+        XCTAssertTrue(pictureEntry.contains("> 来源：手动记录\n\n![](x-images/"))
+        var state = SelectionState(); state.setManualPreview(picture)
+        XCTAssertEqual(state.preview?.id, picture.id)
+        // A different file already sitting under the same name is never overwritten.
+        let clash = ClipRecord.note("b", images: [(Data([7]), "png")], at: date)
+        try FileManager.default.createDirectory(at: store.imagesDirectory, withIntermediateDirectories: true)
+        try Data([8]).write(to: store.imagesDirectory.appendingPathComponent(clash.images![0].name))
+        XCTAssertThrowsError(try store.append(clash))
+        try XCTAssertEqual(try Data(contentsOf: store.imagesDirectory.appendingPathComponent(clash.images![0].name)), Data([8]))
+    }
+    func testNotebookListSelectRemoveAndNames() {
+        var list = NotebookList(paths: ["/a/划词摘录.md", "/a/划词摘录.md", "/a/b/../视频.md"], current: "/a/划词摘录.md")
+        XCTAssertEqual(list.paths, ["/a/划词摘录.md", "/a/视频.md"])
+        list.select("/x/视频.md")
+        XCTAssertEqual(list.current, "/x/视频.md"); XCTAssertEqual(list.paths.count, 3)
+        XCTAssertEqual(list.displayName("/x/视频.md"), "视频（x）"); XCTAssertEqual(list.displayName("/a/划词摘录.md"), "划词摘录")
+        XCTAssertTrue(list.remove("/x/视频.md")); XCTAssertEqual(list.current, "/a/划词摘录.md")
+        XCTAssertTrue(list.remove("/a/视频.md")); XCTAssertFalse(list.remove("/a/划词摘录.md"))
+        XCTAssertEqual(NotebookList.sanitizedName("  ../读书:笔记/a.md "), "-读书-笔记-a")
+        XCTAssertNil(NotebookList.sanitizedName(" ... "))
+        XCTAssertEqual(NotebookList.newNotebookFile(root: URL(fileURLWithPath: "/r"), name: "视频").path, "/r/视频/视频.md")
+    }
 }

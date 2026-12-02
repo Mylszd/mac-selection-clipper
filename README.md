@@ -5,12 +5,13 @@ English | [中文](README.zh-CN.md)
 **Select text with the mouse in any Mac app**, and a slim bar at the bottom of the screen shows a preview right away. Click **Save** and the text is appended, together with its source (app, window title, URL), to a Markdown file of your choice. Made for clipping while you read and sorting it all out later — for example into an Obsidian inbox that you (or an AI) tidy up periodically.
 
 - No hotkey, no copying first — just select
-- Native macOS app (Swift + AppKit), no third-party dependencies, **no network access**, no screenshots, no OCR
+- Native macOS app (Swift + AppKit), no third-party dependencies, **no network access**; it never takes screenshots or reads the screen (no OCR) — images only come from what you paste into a note
 - Every clip goes into **one** file; delete entries once you have processed them
-- Jot down your own ideas too: type a note and it lands in the same file
+- Jot down your own ideas too: type a note, paste screenshots from any screenshot tool, and it lands in the same file
+- Several notebooks (one per topic or project): create and switch in one click; screenshots are saved next to each notebook
 - Verified in ChatGPT, WeChat, Chrome and Terminal
 
-![The bar after selecting text in ChatGPT](docs/images/bar.png)
+![The bar after selecting text in Typora](docs/images/bar.png)
 
 > The user interface is currently in Chinese only. The labels you will see are listed in [UI labels](#ui-labels) below.
 
@@ -71,7 +72,7 @@ There is no Dock icon. After launch you get **a bar at the bottom of the screen*
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ [app icon]  ChatGPT · 14:32 · 120 chars  [+Save] [✎] [📌] [⌃] [⋯] │
+│ [app icon]  Typora · 14:32 · 120 chars   [+Save] [✎] [📌] [⌃] [⋯] │
 │             one-line preview of the selection…                │
 └──────────────────────────────────────────────────────────────┘
 ```
@@ -80,9 +81,13 @@ There is no Dock icon. After launch you get **a bar at the bottom of the screen*
 - **Save** (保存): appends the clip to your clip file; the button turns into **✓ 已存** (Saved). Nothing is written unless you click Save.
 - **Undo**: saved by mistake? Hover the green 已存 button — it turns into **撤销** (Undo); click it to remove that entry from the file. The ⋯ menu also has 撤销保存 (undo save), which works for the most recent save even after you have selected something new. Only the entry the app wrote is removed, and not if you have edited it in the file since.
 - **Note** (✎, 记一条灵感): type an idea of your own and save it to the same file. A small window opens above the bar; **⌘↩** saves, **Esc** closes it (an unsaved draft is kept until you quit). If the bar is showing a selection, tick 附上当前摘录 (attach the current clip) to save your note together with that text. A saved note can be undone like a clip.
+  - **Screenshots and images**: take a screenshot with any tool that copies to the clipboard (macOS: **⌃⇧⌘4**, or ⌃⇧⌘3 for the whole screen), then press **⌘V** in the note window. You can also drag image files in or use the 🖼 button. Thumbnails appear under the text; × removes one. A note can be images only. Up to 12 images per note, 25 MB each.
+  - **记下当时在看** (record what I was looking at, on by default): saves the window title and URL of the app that was in front when you opened the note, e.g. the video page you are watching. Untick it to leave it out; the choice is remembered. The playback position is not recorded — type it if you need it.
+  - **存入** (save to) at the bottom picks the notebook, or creates a new one.
+- **Notebooks** (⋯ → 存到笔记本, save to notebook): keep separate files for separate topics — today's reading in one, a video course in another. Click a notebook in the menu to switch; every later clip and note goes there, and the bar shows `→ name` when you have more than one. **新建笔记本…** (new notebook) asks for a name and creates a folder `<name>/` with `<name>.md` inside, next to your first notebook by default (click 位置… to choose another place; it is remembered). **管理笔记本** (manage) can add an existing `.md` file, show the current one in Finder, or remove it from the list (files are never deleted). Undo always removes from the notebook the entry went to.
 - **Pin** (📌): filled blue = the bar stays above all windows. Click to unpin; other windows can then cover it, and clicking the bar brings it back. The choice is remembered.
 - **Expand** (⌃): shows the full text above the bar.
-- **More** (⋯): write a note, open the clip file, undo the last save, copy the full text, paste manually from the clipboard, clear the preview, pause/resume, pin/unpin, show/hide the bar, test-read the current selection, settings, quit. The menu bar icon has the same menu.
+- **More** (⋯): write a note, switch / create notebooks, open the current notebook, undo the last save, copy the full text, paste manually from the clipboard, clear the preview, pause/resume, pin/unpin, show/hide the bar, test-read the current selection, settings, quit. The menu bar icon has the same menu.
 - Drag the bar anywhere, or drag its left/right edge to resize (wider = more preview text; the buttons stay on the right). Position and width are remembered. The bar turns translucent while paused.
 
 ### UI labels
@@ -91,7 +96,9 @@ There is no Dock icon. After launch you get **a bar at the bottom of the screen*
 |---|---|
 | 保存 / ✓ 已存 / 授权 | Save / Saved / Grant permission |
 | 记一条灵感… / 附上当前摘录 | Write a note… / Attach the current clip |
-| 打开摘录文件 | Open clip file |
+| 记下当时在看 / 存入 | Record what I was looking at / Save to |
+| 存到笔记本 / 新建笔记本… / 管理笔记本 | Save to notebook / New notebook… / Manage notebooks |
+| 打开「…」 | Open the current notebook |
 | 撤销 / 撤销保存 | Undo / Undo the last save |
 | 复制当前全文 | Copy the full text |
 | 从剪贴板手动粘贴 | Paste from clipboard manually |
@@ -105,7 +112,9 @@ There is no Dock icon. After launch you get **a bar at the bottom of the screen*
 ## Where clips go and what they look like
 
 Default file: `~/Library/Application Support/MacSelectionClipper/划词摘录.md` ("划词摘录" = "selection clips").
-Change it under **Settings → 摘录文件** (clip file) to any `.md` file, e.g. `Inbox/clips.md` in an Obsidian vault. When the file is inside a vault, "Open clip file" opens it in Obsidian.
+Change it under **Settings → 当前笔记本文件** (current notebook file) to any `.md` file, e.g. `Inbox/clips.md` in an Obsidian vault, or switch notebooks from the ⋯ menu. When the file is inside a vault, "Open" opens it in Obsidian.
+
+Images from notes go into a folder named after the notebook, next to it: `Inbox/划词摘录.md` → `Inbox/划词摘录-images/2026-12-02-153012-ab12-1.png`. Links are relative, so Obsidian and Typora show them and moving the whole folder keeps them working.
 
 Each save appends one entry to the end of the file:
 
@@ -121,7 +130,20 @@ Each save appends one entry to the end of the file:
 ---
 ```
 
-A note looks the same, with `· 灵感` (idea) in the heading and `> 来源：手动记录` (typed by hand) as the source; an attached clip follows your text under `原文：` (original text).
+A note looks the same, with `· 灵感` (idea) in the heading and `> 来源：手动记录` (typed by hand) as the source. What you were looking at follows as `· 当时在看：…`, images come after your text, and an attached clip comes last under `原文：` (original text):
+
+```markdown
+### 2026-12-02 15:30 · 灵感
+> 来源：手动记录 · 当时在看：Google Chrome — Video title · <https://example.com/watch>
+
+> Your own words
+
+![](划词摘录-images/2026-12-02-153012-ab12-1.png)
+
+<!-- clip:… -->
+
+---
+```
 
 (`来源` = "source".) The app **only appends; it never rewrites existing content**. To process clips, move what you want elsewhere and delete those entries (from `###` to `---`); new clips keep being appended.
 
@@ -174,7 +196,7 @@ It copies only when AX finds nothing, and restores your previous clipboard (all 
 ## Privacy
 
 - No network access; nothing is uploaded.
-- It only listens to mouse down, drag and up. No keyboard logging, no screenshots, no OCR.
+- It only listens to mouse down, drag and up. No keyboard logging. The app never takes screenshots or reads the screen; images are saved only when you paste or drop them into a note. 记下当时在看 reads only the front window's title and URL, only when you open the note window, and never for ignored apps.
 - Previews live in memory only; text is written to disk only when you click Save, and only to the file you chose.
 - Password fields, Secure Input and ignored apps are always skipped. This is best-effort and cannot recognize every kind of sensitive text; pause the app before reading confidential material.
 
@@ -182,7 +204,7 @@ It copies only when AX finds nothing, and restores your previous clipboard (all 
 
 1. Menu → 退出 Selection Clipper (Quit), then delete `Mac Selection Clipper.app`.
 2. System Settings → Privacy & Security → Accessibility: select Mac Selection Clipper and click `−`.
-3. Optional: remove its settings with `defaults delete io.github.mylszd.MacSelectionClipper`, delete `~/Library/Application Support/MacSelectionClipper/` (**the default clip file lives there — make sure you no longer need it**), and delete the `Mac Selection Clipper Local Signing` certificate in Keychain Access.
+3. Optional: remove its settings with `defaults delete io.github.mylszd.MacSelectionClipper`, delete `~/Library/Application Support/MacSelectionClipper/` (**the default clip file and its images live there — make sure you no longer need them**), and delete the `Mac Selection Clipper Local Signing` certificate in Keychain Access.
 
 ## Development
 

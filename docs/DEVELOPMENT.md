@@ -40,7 +40,7 @@ Builds arm64 and x86_64 separately (`--triple`, which works with the Command Lin
 ./scripts/test.sh     # = swift run CoreChecks
 ```
 
-Apple's Command Line Tools ship without XCTest, so `Tests/CoreChecks` is a plain executable with a few XCTest-style assertion helpers (`Tests/CoreChecks/main.swift`). It covers the pure logic in `ClipperCore` and `ClipperClipboard` — selection state and latest-wins sequencing, the mouse gesture filter, the save ledger, the inbox file format and idempotency, pasteboard archiving and the copy-fallback policy — and exits non-zero on failure.
+Apple's Command Line Tools ship without XCTest, so `Tests/CoreChecks` is a plain executable with a few XCTest-style assertion helpers (`Tests/CoreChecks/main.swift`). It covers the pure logic in `ClipperCore` and `ClipperClipboard` — selection state and latest-wins sequencing, the mouse gesture filter, the save ledger, the inbox file format and idempotency, note images and undo, the notebook list, pasteboard archiving and the copy-fallback policy — and exits non-zero on failure.
 
 These checks do **not** exercise Accessibility or real apps. Whether selection works in a given app can only be verified by hand with a real mouse; see [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
@@ -49,11 +49,12 @@ These checks do **not** exercise Accessibility or real apps. Whether selection w
 ```text
 Package.swift
 Sources/ClipperCore/            pure logic, no AppKit
-  ClipRecord.swift              one captured clip (text, source app, window title, URL, time) or typed note (+ optional excerpt)
+  ClipRecord.swift              one captured clip (text, source app, window title, URL, time) or typed note (+ optional excerpt, context, images)
   SelectionState.swift          preview state, latest-wins sequence, CapturePolicy (privacy exclusions)
   MouseSelectionGesture.swift   tells a selection drag/double-click from an ordinary click
   SaveLedger.swift              pending/failed frozen saves, independent of the live preview
-  InboxFileStore.swift          appends entries to the single Markdown clip file
+  InboxFileStore.swift          appends entries (and note images) to the current notebook file; undo
+  NotebookList.swift            notebooks to switch between, names, new-notebook paths
   MarkdownFileStore.swift       legacy one-file-per-clip store (kept; its UI is hidden)
   SelectionTextRange.swift      range helpers for AX string ranges
 Sources/ClipperClipboard/
@@ -66,7 +67,7 @@ Sources/MacSelectionClipper/    the AppKit app
   AXSelectionReader.swift       Accessibility reads (see ARCHITECTURE.md)
   ClipboardFallbackReader.swift Copy-menu / ⌘C fallback with clipboard restore
   CaptureCancellation.swift     cancels superseded captures
-  NoteWindowController.swift    "记一条灵感" input window for typed notes
+  NoteWindowController.swift    "记一条灵感" input window: text, pasted/dropped images, context, notebook picker
   SettingsWindowController.swift
   HistoryWindowController.swift legacy history window (menu entry hidden)
 Tests/CoreChecks/               test executable
@@ -80,7 +81,10 @@ UserDefaults domain `io.github.mylszd.MacSelectionClipper`:
 
 | Key | Meaning |
 |---|---|
-| `inboxFilePath` | clip file path (default `~/Library/Application Support/MacSelectionClipper/划词摘录.md`) |
+| `inboxFilePath` | current notebook file (default `~/Library/Application Support/MacSelectionClipper/划词摘录.md`) |
+| `notebooks` | notebook files offered in the switch menu |
+| `notebookRoot` | where 新建笔记本 creates folders (default: folder of the first notebook) |
+| `noteRecordContext` | tick 记下当时在看 by default (default on) |
 | `ignoredApps` | bundle IDs never captured |
 | `copyFallbackEnabled` | enable the copy fallback (default on) |
 | `copyFallbackAllApps` | use the Copy-menu fallback in every app (default on) |
@@ -90,7 +94,7 @@ UserDefaults domain `io.github.mylszd.MacSelectionClipper`:
 
 ## Ground rules for changes
 
-- Mouse events only. No keyboard monitoring, screenshots, OCR or network access.
+- Mouse events only. No keyboard monitoring, screenshots, OCR or network access. Images are saved only when the user pastes or drops them into a note.
 - Diagnostic logs must never contain selected text.
 - Never claim the clipboard is untouched: the fallback restores it, but restoration is not atomic.
 - Use public APIs only (`AXManualAccessibility` is set through the public `AXUIElementSetAttributeValue`).

@@ -36,7 +36,9 @@ let cases: [(String, () throws -> Void)] = [
     ("inbox entry quotes body and carries source", tests.testInboxEntryQuotesBodyAndCarriesSource),
     ("inbox append header, user edits, idempotent", tests.testInboxAppendCreatesHeaderKeepsUserEditsAndIsIdempotent),
     ("inbox undo removes only the untouched entry", tests.testInboxRemoveUndoesOnlyTheUntouchedEntry),
-    ("note entry, attached excerpt, undo", tests.testNoteEntryWithAndWithoutExcerptAndUndo)
+    ("note entry, attached excerpt, undo", tests.testNoteEntryWithAndWithoutExcerptAndUndo),
+    ("note images and context: files, retry, undo", tests.testNoteWithImagesAndContextWritesFilesAndUndoRemovesThem),
+    ("notebook list select/remove/names", tests.testNotebookListSelectRemoveAndNames)
 ]
 for (name, run) in cases {
     let before = failures

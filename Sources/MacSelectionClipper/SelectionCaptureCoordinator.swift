@@ -45,6 +45,13 @@ final class SelectionCaptureCoordinator {
         monitor.start()
     }
     func stop() { monitor.stop(); invalidate() }
+    /// Window title + URL of an app, for "记下当时在看" in the note window (user-initiated; no text is read).
+    func readSourceContext(pid: pid_t, completion: @escaping (_ title: String?, _ url: String?) -> Void) {
+        queue.async { [weak self] in
+            let context: (title: String?, url: String?) = self?.reader.sourceContext(pid: pid) ?? (nil, nil)
+            DispatchQueue.main.async { completion(context.title, context.url) }
+        }
+    }
     private func handle(_ type: NSEvent.EventType, axPoint: CGPoint, clicks: Int, shift: Bool) {
         let top = NSScreen.screens.first?.frame.maxY ?? 0
         let point = NSPoint(x: axPoint.x, y: top - axPoint.y)

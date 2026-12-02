@@ -16,7 +16,7 @@ public struct SelectionState {
         preview = clip; isSaved = false
     }
     public mutating func setManualPreview(_ clip: ClipRecord) {
-        guard !clip.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard clip.hasContent else { return }
         invalidate(); preview = clip; isSaved = false
     }
     public mutating func markSaved(_ id: UUID) { if preview?.id == id { isSaved = true } }

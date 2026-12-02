@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import ServiceManagement
+import ClipperCore
 
 final class SettingsWindowController: NSObject {
     unowned let owner: AppDelegate
@@ -19,7 +20,7 @@ final class SettingsWindowController: NSObject {
         super.init()
         window.title = "Selection Clipper 设置"; window.isReleasedWhenClosed = false; window.center()
         let root = NSStackView(); root.orientation = .vertical; root.alignment = .leading; root.spacing = 12
-        let storage = NSTextField(labelWithString: "摘录文件（每次保存追加到这个 Markdown 文件末尾；可手动输入新路径）")
+        let storage = NSTextField(labelWithString: "当前笔记本文件（保存追加到它末尾；可手动输入新路径。切换/新建笔记本在 ⋯ 菜单里）")
         path.isEditable = true; path.placeholderString = AppDelegate.defaultInboxURL.path
         let choose = NSButton(title: "选择文件…", target: self, action: #selector(chooseDirectory))
         let reset = NSButton(title: "默认", target: self, action: #selector(resetPath))
@@ -50,6 +51,8 @@ final class SettingsWindowController: NSObject {
         status.stringValue = "辅助功能：\(AXIsProcessTrusted() ? "已授权" : "未授权") · 输入监听：\(CGPreflightListenEventAccess() ? "已允许" : "未允许（仅在鼠标监听不可用时需要进一步排查）")"
         NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil)
     }
+    /// The current notebook was switched elsewhere (menu / note window).
+    func notebookChanged() { path.stringValue = owner.inboxURL.path }
     @objc private func chooseDirectory() {
         let picker = NSOpenPanel(); picker.canChooseDirectories = false; picker.canChooseFiles = true; picker.canCreateDirectories = true
         picker.allowedContentTypes = [.init(filenameExtension: "md")!]
@@ -78,9 +81,9 @@ final class SettingsWindowController: NSObject {
         UserDefaults.standard.set(Array(apps).sorted(), forKey: "ignoredApps")
         UserDefaults.standard.set(diagnostic.state == .on, forKey: "diagnostics")
         let chosen = (path.stringValue.trimmingCharacters(in: .whitespaces) as NSString).expandingTildeInPath
-        if chosen.isEmpty || chosen == AppDelegate.defaultInboxURL.path { UserDefaults.standard.removeObject(forKey: "inboxFilePath") }
-        else { UserDefaults.standard.set(chosen.hasSuffix(".md") ? chosen : chosen + ".md", forKey: "inboxFilePath") }
-        path.stringValue = owner.inboxURL.path; owner.renderMeta()
+        let file = chosen.isEmpty ? AppDelegate.defaultInboxURL.path : (chosen.hasSuffix(".md") ? chosen : chosen + ".md")
+        if NotebookList.standardize(file) != owner.notebooks.current { owner.selectNotebook(file) }
+        path.stringValue = owner.inboxURL.path
         do {
             if login.state == .on && SMAppService.mainApp.status != .enabled { try SMAppService.mainApp.register() }
             else if login.state == .off && SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }

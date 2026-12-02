@@ -10,4 +10,6 @@
 - **Unsaved previews live in memory only.** A crash or force quit loses the current preview and any failed save waiting for retry.
 - **Very long selections** (over 100,000 characters) are rejected rather than truncated.
 - **Launch at login** uses `SMAppService` and may need approval in System Settings → General → Login Items. Keep the app at a fixed path.
+- **Note context is window-level.** 记下当时在看 records the front window's title and URL (when the app exposes them), not a video's playback position or the visible content.
+- **Images are copied as they are.** Screenshots are not resized or compressed; a Retina full-screen PNG can be several MB. Each note takes up to 12 images of at most 25 MB.
 - **Chinese-only UI** for now.

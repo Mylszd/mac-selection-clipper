@@ -46,6 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let disk = DispatchQueue(label: "clipper.disk", qos: .userInitiated)
     /// The most recent successful save and the file it went to, for "撤销".
     var lastSaved: (clip: ClipRecord, store: InboxFileStore)?
+    /// Where each pending/failed save goes, frozen when Save is clicked (switching notebooks
+    /// later, or retrying, never redirects it).
+    var saveTargets = [UUID: InboxFileStore]()
     var undoing = false
     var historyWindow: HistoryWindowController?
     var settingsWindow: SettingsWindowController?
@@ -58,9 +61,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     static var defaultInboxURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("MacSelectionClipper/划词摘录.md")
     }
-    var inboxURL: URL {
-        if let custom = UserDefaults.standard.string(forKey: "inboxFilePath"), !custom.isEmpty { return URL(fileURLWithPath: (custom as NSString).expandingTildeInPath) }
-        return Self.defaultInboxURL
+    /// Notebooks to switch between; the current one is the inbox every save goes to.
+    /// Stored as `notebooks` (list) and `inboxFilePath` (current, absent = default file).
+    lazy var notebooks: NotebookList = {
+        let custom = UserDefaults.standard.string(forKey: "inboxFilePath") ?? ""
+        return NotebookList(paths: UserDefaults.standard.stringArray(forKey: "notebooks") ?? [], current: custom.isEmpty ? Self.defaultInboxURL.path : custom)
+    }()
+    var inboxURL: URL { URL(fileURLWithPath: notebooks.current) }
+    var notebookName: String { notebooks.currentName }
+    /// Where 新建笔记本 puts new notebook folders: chosen once, else the folder of the first notebook.
+    var notebookRoot: URL {
+        get {
+            if let custom = UserDefaults.standard.string(forKey: "notebookRoot"), !custom.isEmpty { return URL(fileURLWithPath: (custom as NSString).expandingTildeInPath, isDirectory: true) }
+            return URL(fileURLWithPath: notebooks.paths.first ?? notebooks.current).deletingLastPathComponent()
+        }
+        set { UserDefaults.standard.set((newValue.path as NSString).abbreviatingWithTildeInPath, forKey: "notebookRoot") }
     }
     var inbox: InboxFileStore { InboxFileStore(fileURL: inboxURL) }
     // Legacy one-file-per-clip store, still used by the (hidden) history window.
@@ -227,9 +242,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if capture.clipboard.recovery != nil { metaLabel.stringValue = "原剪贴板备份待处理 · 点 ⋯ 处理"; metaLabel.textColor = .systemOrange; return }
         if let failure = saveFailureMessage { metaLabel.stringValue = failure; metaLabel.textColor = .systemOrange; return }
         if capture.paused { metaLabel.stringValue = "已暂停自动划词"; return }
-        guard let clip = state.preview else { metaLabel.stringValue = "划词摘录 · 存入 \(inboxURL.lastPathComponent)"; return }
+        guard let clip = state.preview else { metaLabel.stringValue = "划词摘录 · 存入「\(notebookName)」"; return }
         let time = clip.capturedAt.formatted(date: .omitted, time: .shortened)
-        metaLabel.stringValue = "\(clip.sourceApp) · \(time) · \(clip.text.count) 字"
+        var meta = "\(clip.sourceApp) · \(time) · \(clip.text.count) 字"
+        if clip.imageCount > 0 { meta += " · \(clip.imageCount) 张图" }
+        if notebooks.paths.count > 1 { meta += " → \(notebookName)" }
+        metaLabel.stringValue = meta
     }
     func renderIdle() {
         iconView.image = NSImage(systemSymbolName: "text.quote", accessibilityDescription: nil); iconView.contentTintColor = .tertiaryLabelColor
@@ -242,7 +260,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if clip.isNote { iconView.image = NSImage(systemSymbolName: "lightbulb", accessibilityDescription: nil); iconView.contentTintColor = .systemYellow }
         else if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == clip.sourceBundleID }), let icon = app.icon { iconView.image = icon }
         else { iconView.image = NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: nil) }
-        let flat = clip.text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: "  ")
+        var flat = clip.text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: "  ")
+        if clip.imageCount > 0 { flat += (flat.isEmpty ? "" : "  ") + "［图片 ×\(clip.imageCount)］" }
         previewLabel.stringValue = flat; previewLabel.textColor = .labelColor
         previewLabel.toolTip = clip.text.count > 1500 ? String(clip.text.prefix(1500)) + "…" : clip.text
         textView.string = clip.text
@@ -256,17 +275,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             saveButton.action = #selector(requestPermission); saveButton.isEnabled = true; return
         }
         saveButton.action = #selector(save); saveButton.hoverLabel = nil; saveButton.hoverSymbol = nil
+        let savedName = lastSaved.map { notebookName(of: $0.store) } ?? notebookName
         if let clip = state.preview, state.isSaved {
             saveButton.label = "已存"; saveButton.symbol = "checkmark"; saveButton.fill = .systemGreen.withAlphaComponent(0.2); saveButton.ink = .systemGreen
-            saveButton.toolTip = "已追加到 \(inboxURL.lastPathComponent)"; saveButton.isEnabled = true
+            saveButton.toolTip = "已存入「\(lastSaved?.clip.id == clip.id ? savedName : notebookName)」"; saveButton.isEnabled = true
             if lastSaved?.clip.id == clip.id, !undoing {
                 // Hovering the green button offers to take the save back.
                 saveButton.action = #selector(undoLastSave); saveButton.hoverLabel = "撤销"; saveButton.hoverSymbol = "arrow.uturn.backward"
-                saveButton.toolTip = "已追加到 \(inboxURL.lastPathComponent) · 点击撤销（从文件里删掉这条）"
+                saveButton.toolTip = "已存入「\(savedName)」· 点击撤销（从文件里删掉这条）"
             }
         } else {
             saveButton.label = "保存"; saveButton.symbol = "plus"; saveButton.fill = .controlAccentColor; saveButton.ink = .white
-            saveButton.toolTip = "追加到 \(inboxURL.lastPathComponent)"
+            saveButton.toolTip = "存入「\(notebookName)」"
             saveButton.isEnabled = state.preview != nil && !(state.preview.map { saves.pending[$0.id] != nil } ?? false)
         }
     }
@@ -301,7 +321,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(item)
         }
         add("记一条灵感…", #selector(showNote), symbol: "square.and.pencil")
-        add("打开摘录文件", #selector(openInbox), symbol: "book")
+        addNotebookItems(to: menu)
+        add("打开「\(notebookName)」", #selector(openInbox), symbol: "book")
         add("复制当前全文", #selector(copyPreview), symbol: "doc.on.doc", enabled: state.preview != nil)
         add("从剪贴板手动粘贴", #selector(manualPaste), symbol: "doc.on.clipboard")
         add("清空预览", #selector(clear), symbol: "xmark.circle", enabled: state.preview != nil)
@@ -320,9 +341,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("设置…", #selector(showSettings), symbol: "gearshape")
         if !AXIsProcessTrusted() { add("开启辅助功能权限…", #selector(requestPermission), symbol: "lock.open") }
         menu.addItem(.separator())
-        let info = NSMenuItem(title: "\(capture.monitorStrategy) · 存入 \(inboxURL.lastPathComponent)", action: nil, keyEquivalent: ""); info.isEnabled = false
+        let info = NSMenuItem(title: "\(capture.monitorStrategy) · 存入 \((inboxURL.path as NSString).abbreviatingWithTildeInPath)", action: nil, keyEquivalent: ""); info.isEnabled = false
         menu.addItem(info)
         if includeQuit { add("退出 Selection Clipper", #selector(quit), symbol: "power") }
+    }
+    /// "存到笔记本" section: one click switches; the list stays short, so it is inline, not a submenu.
+    func addNotebookItems(to menu: NSMenu) {
+        menu.addItem(.separator())
+        let header = NSMenuItem(title: "存到笔记本", action: nil, keyEquivalent: ""); header.isEnabled = false
+        menu.addItem(header)
+        for path in notebooks.paths {
+            let item = NSMenuItem(title: notebooks.displayName(path), action: #selector(pickNotebook(_:)), keyEquivalent: ""); item.target = self
+            item.representedObject = path; item.state = path == notebooks.current ? .on : .off; item.indentationLevel = 1
+            item.toolTip = (path as NSString).abbreviatingWithTildeInPath
+            menu.addItem(item)
+        }
+        let create = NSMenuItem(title: "新建笔记本…", action: #selector(createNotebookAction), keyEquivalent: ""); create.target = self; create.indentationLevel = 1
+        create.image = NSImage(systemSymbolName: "folder.badge.plus", accessibilityDescription: nil)
+        menu.addItem(create)
+        let manage = NSMenuItem(title: "管理笔记本", action: nil, keyEquivalent: ""); manage.indentationLevel = 1
+        let sub = NSMenu()
+        for (title, action) in [("添加已有的 Markdown 文件…", #selector(addExistingNotebook)), ("在访达中显示「\(notebookName)」", #selector(revealNotebook))] {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: ""); item.target = self; sub.addItem(item)
+        }
+        let remove = NSMenuItem(title: "从列表移除「\(notebookName)」（不删文件）", action: notebooks.paths.count > 1 ? #selector(removeCurrentNotebook) : nil, keyEquivalent: ""); remove.target = self
+        sub.addItem(remove)
+        manage.submenu = sub; menu.addItem(manage)
+        menu.addItem(.separator())
     }
     func menuNeedsUpdate(_ menu: NSMenu) { fillMenu(menu, includeQuit: true) }
     @objc func showMore(_ sender: NSButton) {
@@ -396,7 +441,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 case .success(.removed), .success(.notFound):
                     if self.lastSaved?.clip.id == clip.id { self.lastSaved = nil }
                     self.state.markUnsaved(clip.id); self.updateSaveButton()
-                    if case .success(.removed) = result { self.showMeta("已撤销：从 \(store.fileURL.lastPathComponent) 删掉了这条", tone: .success) }
+                    if case .success(.removed) = result { self.showMeta("已撤销：从「\(self.notebookName(of: store))」删掉了这条", tone: .success) }
                     else { self.showMeta("文件里已经没有这条了", tone: .normal) }
                 case .success(.modified):
                     self.updateSaveButton(); self.showMeta("这条在文件里已被改动，没有删除，请手动处理", tone: .warning)
@@ -421,7 +466,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func persist(_ clip: ClipRecord) {
         guard !terminating, saves.begin(clip) else { return }
         if state.preview?.id == clip.id { saveButton.isEnabled = false; showMeta("正在保存…", sticky: true) }
-        let target = inbox
+        let target = saveTargets[clip.id] ?? inbox
+        saveTargets[clip.id] = target
         disk.async { [weak self] in
             let result = Result { try target.append(clip) }
             DispatchQueue.main.async {
@@ -432,10 +478,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
                 if case .failure(let error) = result { self.saveFailureMessage = "\(self.saves.failed.count) 条保存失败（\(error.localizedDescription)）· 点 ⋯ 重试" }
                 else if self.saves.failed.isEmpty { self.saveFailureMessage = nil }
-                if case .success = result { self.lastSaved = (clip, target) }
+                if case .success = result { self.lastSaved = (clip, target); self.saveTargets[clip.id] = nil }
                 if self.state.preview?.id == clip.id, case .success = result { self.state.markSaved(clip.id) }
                 self.updateSaveButton()
-                if case .success = result { self.showMeta("✓ 已追加到 \(target.fileURL.lastPathComponent)", tone: .success) } else { self.renderMeta() }
+                if case .success = result { self.showMeta("✓ 已存入「\(self.notebookName(of: target))」", tone: .success) } else { self.renderMeta() }
             }
         }
     }
@@ -464,11 +510,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     @objc func openInbox() {
         let url = inboxURL
-        if !FileManager.default.fileExists(atPath: url.path) {
-            do { try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                 try Data(InboxFileStore.header.utf8).write(to: url, options: .withoutOverwriting) }
-            catch { showMeta("无法创建摘录文件：\(error.localizedDescription)", tone: .warning); return }
-        }
+        do { try inbox.ensureFile() } catch { showMeta("无法创建摘录文件：\(error.localizedDescription)", tone: .warning); return }
         var components = URLComponents(); components.scheme = "obsidian"; components.host = "open"
         components.queryItems = [URLQueryItem(name: "path", value: url.path)]
         if let obsidian = components.url, NSWorkspace.shared.urlForApplication(toOpen: obsidian) != nil, Self.isInsideObsidianVault(url) {
@@ -486,6 +528,69 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         return false
     }
+    // MARK: - Notebooks
+
+    func saveNotebooks() {
+        UserDefaults.standard.set(notebooks.paths.map { ($0 as NSString).abbreviatingWithTildeInPath }, forKey: "notebooks")
+        if notebooks.current == NotebookList.standardize(Self.defaultInboxURL.path) { UserDefaults.standard.removeObject(forKey: "inboxFilePath") }
+        else { UserDefaults.standard.set((notebooks.current as NSString).abbreviatingWithTildeInPath, forKey: "inboxFilePath") }
+    }
+    func notebooksChanged(_ message: String?) {
+        saveNotebooks(); updateSaveButton(); renderMeta()
+        noteWindow?.refreshNotebooks(); settingsWindow?.notebookChanged()
+        if let message { showMeta(message, tone: .success) }
+    }
+    /// Switches the notebook every later save goes to (adds it to the list if new).
+    func selectNotebook(_ path: String) {
+        notebooks.select(path); notebooksChanged("之后的摘录存入「\(notebookName)」")
+    }
+    func notebookName(of store: InboxFileStore) -> String {
+        let path = NotebookList.standardize(store.fileURL.path)
+        return notebooks.paths.contains(path) ? notebooks.displayName(path) : store.title
+    }
+    @objc func pickNotebook(_ sender: NSMenuItem) { if let path = sender.representedObject as? String { selectNotebook(path) } }
+    @objc func createNotebookAction() { createNotebook() }
+    /// Asks for a name, creates `<root>/<name>/<name>.md` and switches to it.
+    @discardableResult func createNotebook() -> Bool {
+        let picker = NotebookLocationPicker(root: notebookRoot)
+        let alert = NSAlert(); alert.messageText = "新建笔记本"
+        alert.informativeText = "会新建一个同名文件夹，里面是这个笔记本的 Markdown 文件，截图存在它旁边的「名称-images」文件夹。之后的摘录和灵感都存到这里，随时可以切回来。"
+        alert.accessoryView = picker.view
+        alert.addButton(withTitle: "新建并切换"); alert.addButton(withTitle: "取消")
+        alert.window.initialFirstResponder = picker.name
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return false }
+        guard let name = NotebookList.sanitizedName(picker.name.stringValue) else { showMeta("笔记本名称不能为空", tone: .warning); return false }
+        notebookRoot = picker.root
+        let file = NotebookList.newNotebookFile(root: picker.root, name: name)
+        let existed = FileManager.default.fileExists(atPath: file.path)
+        do { try InboxFileStore(fileURL: file).ensureFile() } catch { showMeta("无法新建笔记本：\(error.localizedDescription)", tone: .warning); return false }
+        notebooks.select(file.path)
+        notebooksChanged(existed ? "「\(notebookName)」已存在，已切换过去" : "已新建并切换到「\(notebookName)」")
+        return true
+    }
+    @objc func addExistingNotebook() {
+        let picker = NSOpenPanel(); picker.canChooseFiles = true; picker.canChooseDirectories = false; picker.allowsMultipleSelection = false
+        picker.allowedContentTypes = [.init(filenameExtension: "md")!]; picker.prompt = "加入并切换"
+        picker.directoryURL = notebookRoot
+        NSApp.activate(ignoringOtherApps: true)
+        guard picker.runModal() == .OK, let url = picker.url else { return }
+        selectNotebook(url.path)
+    }
+    @objc func revealNotebook() {
+        if FileManager.default.fileExists(atPath: inboxURL.path) { NSWorkspace.shared.activateFileViewerSelecting([inboxURL]) }
+        else { NSWorkspace.shared.open(inboxURL.deletingLastPathComponent()) }
+    }
+    @objc func removeCurrentNotebook() {
+        let name = notebookName, path = notebooks.current
+        let alert = NSAlert(); alert.messageText = "从列表移除「\(name)」？"
+        alert.informativeText = "只是不再出现在切换列表里，文件和图片都保留在原处，之后可以用「添加已有的 Markdown 文件」加回来。"
+        alert.addButton(withTitle: "移除"); alert.addButton(withTitle: "取消")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn, notebooks.remove(path) else { return }
+        notebooksChanged("已移除「\(name)」，现在存入「\(notebookName)」")
+    }
+
     @objc func showHistory() { if historyWindow == nil { historyWindow = HistoryWindowController(owner: self) }; historyWindow?.show() }
     @objc func showSettings() { if settingsWindow == nil { settingsWindow = SettingsWindowController(owner: self) }; settingsWindow?.show() }
     @objc func openFolder() { openInbox() }
@@ -519,5 +624,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
         }
         return .terminateNow
+    }
+}
+
+/// Name field + "位置…" for the 新建笔记本 alert.
+final class NotebookLocationPicker: NSObject {
+    let view = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: 58))
+    let name = NSTextField(frame: NSRect(x: 0, y: 32, width: 320, height: 24))
+    private let location = NSTextField(labelWithString: "")
+    private(set) var root: URL
+    init(root: URL) {
+        self.root = root
+        super.init()
+        name.placeholderString = "名称，比如：视频学习"
+        location.frame = NSRect(x: 0, y: 4, width: 252, height: 18); location.font = .systemFont(ofSize: 11)
+        location.textColor = .secondaryLabelColor; location.lineBreakMode = .byTruncatingMiddle
+        let choose = NSButton(title: "位置…", target: self, action: #selector(chooseRoot)); choose.controlSize = .small
+        choose.frame = NSRect(x: 256, y: 0, width: 64, height: 24)
+        [name, location, choose].forEach(view.addSubview)
+        renderLocation()
+    }
+    private func renderLocation() {
+        location.stringValue = "建在：\((root.path as NSString).abbreviatingWithTildeInPath)/"
+        location.toolTip = root.path
+    }
+    @objc private func chooseRoot() {
+        let picker = NSOpenPanel(); picker.canChooseDirectories = true; picker.canChooseFiles = false; picker.canCreateDirectories = true
+        picker.directoryURL = root; picker.prompt = "建在这里"; picker.message = "新笔记本的文件夹会建在这个位置下面"
+        if picker.runModal() == .OK, let url = picker.url { root = url; renderLocation() }
     }
 }
