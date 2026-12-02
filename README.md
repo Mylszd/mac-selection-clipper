@@ -80,8 +80,8 @@ There is no Dock icon. After launch you get **a bar at the bottom of the screen*
 - **Select**: drag-select text (or double-click a word) in any app and release the mouse; the bar shows a preview. Hover the preview to see the full text.
 - **Save** (保存): appends the clip to your clip file; the button turns into **✓ 已存** (Saved). Nothing is written unless you click Save.
 - **Undo**: saved by mistake? Hover the green 已存 button — it turns into **撤销** (Undo); click it to remove that entry from the file. The ⋯ menu also has 撤销保存 (undo save), which works for the most recent save even after you have selected something new. Only the entry the app wrote is removed, and not if you have edited it in the file since.
-- **Note** (✎, 记一条灵感): type an idea of your own and save it to the same file. A small window opens above the bar; **⌘↩** saves, **Esc** closes it (an unsaved draft is kept until you quit). If the bar is showing a selection, tick 附上当前摘录 (attach the current clip) to save your note together with that text. A saved note can be undone like a clip.
-  - **Screenshots and images**: take a screenshot with any tool that copies to the clipboard (macOS: **⌃⇧⌘4**, or ⌃⇧⌘3 for the whole screen), then press **⌘V** in the note window. You can also drag image files in or use the 🖼 button. Thumbnails appear under the text; × removes one. A note can be images only. Up to 12 images per note, 25 MB each.
+- **Note** (✎, 记灵感 / 贴截图): type an idea of your own and save it to the same file. A small window opens above the bar; **⌘↩** saves, **Esc** closes it (an unsaved draft is kept until you quit). If the bar is showing a selection, tick 附上横条上的划词 (attach the clip on the bar) to save your note together with that text. A saved note can be undone like a clip.
+  - **Screenshots and images**: take a screenshot with any tool that copies to the clipboard (macOS: **⌃⇧⌘4**, or ⌃⇧⌘3 for the whole screen), then click ✎ and press **⌘V** in the note window (pasting anywhere else, including on the bar, does not save it). You can also drag image files in or use the 🖼 button. Thumbnails appear under the text; × removes one. A note can be images only. Up to 12 images per note, 25 MB each.
   - **记下当时在看** (record what I was looking at, on by default): saves the window title and URL of the app that was in front when you opened the note, e.g. the video page you are watching. Untick it to leave it out; the choice is remembered. The playback position is not recorded — type it if you need it.
   - **存入** (save to) at the bottom picks the notebook, or creates a new one.
 - **Notebooks** (⋯ → 存到笔记本, save to notebook): keep separate files for separate topics — today's reading in one, a video course in another. Click a notebook in the menu to switch; every later clip and note goes there, and the bar shows `→ name` when you have more than one. **新建笔记本…** (new notebook) asks for a name and creates a folder `<name>/` with `<name>.md` inside, next to your first notebook by default (click 位置… to choose another place; it is remembered). **管理笔记本** (manage) can add an existing `.md` file, show the current one in Finder, or remove it from the list (files are never deleted). Undo always removes from the notebook the entry went to.
@@ -95,7 +95,7 @@ There is no Dock icon. After launch you get **a bar at the bottom of the screen*
 | Label | Meaning |
 |---|---|
 | 保存 / ✓ 已存 / 授权 | Save / Saved / Grant permission |
-| 记一条灵感… / 附上当前摘录 | Write a note… / Attach the current clip |
+| 记灵感 / 贴截图… / 附上横条上的划词 | Write a note / paste a screenshot… / Attach the clip on the bar |
 | 记下当时在看 / 存入 | Record what I was looking at / Save to |
 | 存到笔记本 / 新建笔记本… / 管理笔记本 | Save to notebook / New notebook… / Manage notebooks |
 | 打开「…」 | Open the current notebook |

@@ -148,7 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         expandButton = iconButton("chevron.up", "展开全文", #selector(toggleExpand))
         moreButton = iconButton("ellipsis.circle", "更多", #selector(showMore(_:)))
         pinButton = iconButton("pin.fill", "取消置顶", #selector(togglePin))
-        noteButton = iconButton("square.and.pencil", "记一条灵感", #selector(showNote))
+        noteButton = iconButton("square.and.pencil", "记灵感 · 贴截图", #selector(showNote))
 
         texts.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         // Icon + text hug the left edge; the buttons sit in the trailing gravity area so they
@@ -251,7 +251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     func renderIdle() {
         iconView.image = NSImage(systemSymbolName: "text.quote", accessibilityDescription: nil); iconView.contentTintColor = .tertiaryLabelColor
-        previewLabel.stringValue = "在任意应用中划选文字，这里会显示预览"; previewLabel.textColor = .tertiaryLabelColor
+        previewLabel.stringValue = "划选文字会显示在这里 · 截图或想法点右边 ✎ 记下来"; previewLabel.textColor = .tertiaryLabelColor
         previewLabel.toolTip = nil; textView.string = ""
         updateSaveButton(); renderMeta()
     }
@@ -320,7 +320,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let symbol { item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
             menu.addItem(item)
         }
-        add("记一条灵感…", #selector(showNote), symbol: "square.and.pencil")
+        add("记灵感 / 贴截图…", #selector(showNote), symbol: "square.and.pencil")
         addNotebookItems(to: menu)
         add("打开「\(notebookName)」", #selector(openInbox), symbol: "book")
         add("复制当前全文", #selector(copyPreview), symbol: "doc.on.doc", enabled: state.preview != nil)

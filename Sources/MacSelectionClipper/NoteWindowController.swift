@@ -53,6 +53,16 @@ enum NoteImages {
 /// to the note instead of inserting a file path.
 final class NoteTextView: NSTextView {
     var takeImages: ((NSPasteboard) -> Bool)?
+    /// Grey hint shown while the note is empty (public API only; NSTextView has no placeholder).
+    var placeholder = "" { didSet { needsDisplay = true } }
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard string.isEmpty, !placeholder.isEmpty else { return }
+        let x = textContainerInset.width + (textContainer?.lineFragmentPadding ?? 5)
+        let attrs: [NSAttributedString.Key: Any] = [.font: font ?? .systemFont(ofSize: 14), .foregroundColor: NSColor.placeholderTextColor]
+        (placeholder as NSString).draw(in: NSRect(x: x, y: textContainerInset.height, width: bounds.width - 2 * x, height: bounds.height), withAttributes: attrs)
+    }
+    override func didChangeText() { super.didChangeText(); needsDisplay = true }
     override func paste(_ sender: Any?) { if takeImages?(.general) == true { return }; super.paste(sender) }
     override func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(paste(_:)), NoteImages.has(.general) { return true }
@@ -106,7 +116,7 @@ final class NoteWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         self.owner = owner
         window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 500, height: 310), styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         super.init()
-        window.title = "记一条灵感"; window.isReleasedWhenClosed = false; window.delegate = self
+        window.title = "记灵感"; window.isReleasedWhenClosed = false; window.delegate = self
         window.level = .floating; window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         window.hidesOnDeactivate = false; window.minSize = NSSize(width: 380, height: 250)
 
@@ -115,13 +125,14 @@ final class NoteWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         textView.isAutomaticQuoteSubstitutionEnabled = false; textView.isAutomaticDashSubstitutionEnabled = false
         textView.autoresizingMask = [.width]; textView.isVerticallyResizable = true; textView.textContainer?.widthTracksTextView = true
         textView.takeImages = { [weak self] pb in self?.takeImages(from: pb) ?? false }
+        textView.placeholder = "写下你的想法…\n\n有截图？在这里按 ⌘V，图片会贴到下面"
         let scroll = NSScrollView(); scroll.documentView = textView; scroll.hasVerticalScroller = true; scroll.borderType = .bezelBorder
 
         thumbs.orientation = .horizontal; thumbs.spacing = 6; thumbs.alignment = .centerY
         status.font = .systemFont(ofSize: 11); status.textColor = .secondaryLabelColor; status.lineBreakMode = .byTruncatingTail
         status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let addImage = NSButton(image: NSImage(systemSymbolName: "photo.badge.plus", accessibilityDescription: "添加图片")!, target: self, action: #selector(chooseImages))
-        addImage.isBordered = false; addImage.contentTintColor = .secondaryLabelColor; addImage.toolTip = "添加图片…（也可以 ⌘V 粘贴截图，或把图片拖进来）"
+        addImage.isBordered = false; addImage.contentTintColor = .secondaryLabelColor; addImage.toolTip = "选择图片文件…（也可以 ⌘V 贴截图，或把图片拖进来）"
         let imageRow = NSStackView(); imageRow.orientation = .horizontal; imageRow.spacing = 8
         imageRow.setViews([thumbs, status], in: .leading); imageRow.setViews([addImage], in: .trailing)
 
@@ -162,7 +173,7 @@ final class NoteWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         excerptSource = excerpt.flatMap { $0.isNote ? nil : $0 }
         if let clip = excerptSource {
             let flat = clip.text.split(whereSeparator: \.isNewline).joined(separator: " ")
-            attach.title = "附上当前摘录（\(clip.sourceApp)：\(flat.count > 24 ? String(flat.prefix(24)) + "…" : flat)）"
+            attach.title = "附上横条上的划词（\(clip.sourceApp)：\(flat.count > 24 ? String(flat.prefix(24)) + "…" : flat)）"
             attach.state = .off; attach.isHidden = false
         } else {
             attach.state = .off; attach.isHidden = true
@@ -260,7 +271,7 @@ final class NoteWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
     private func renderStatus() {
         status.textColor = .secondaryLabelColor
         if textView.string.count > 100_000 { status.stringValue = "超过 100,000 字，请分几条记"; status.textColor = .systemOrange }
-        else { status.stringValue = images.isEmpty ? "可以 ⌘V 粘贴截图，或把图片拖进来" : "\(images.count) 张图片" }
+        else { status.stringValue = images.isEmpty ? "⌘V 贴截图 · 也可以把图片拖进来" : "\(images.count) 张图片" }
     }
     private func warn(_ text: String) {
         status.stringValue = text; status.textColor = .systemOrange
@@ -308,7 +319,7 @@ final class NoteWindowController: NSObject, NSWindowDelegate, NSTextViewDelegate
         let excerpt = attach.state == .on && !attach.isHidden ? excerptSource.map(ClipExcerpt.init) : nil
         let seen = contextBox.state == .on && !contextBox.isHidden ? context : nil
         owner.saveNote(ClipRecord.note(trimmed, excerpt: excerpt, context: seen, images: images.map { ($0.data, $0.ext) }))
-        textView.string = ""; textView.undoManager?.removeAllActions()
+        textView.string = ""; textView.undoManager?.removeAllActions(); textView.needsDisplay = true
         images.removeAll(); renderImages(); updateSaveEnabled()
         close()
     }
