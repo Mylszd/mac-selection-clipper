@@ -9,6 +9,7 @@ English | [中文](README.zh-CN.md)
 - Every clip goes into **one** file; delete entries once you have processed them
 - Jot down your own ideas too: type a note, paste screenshots from any screenshot tool, and it lands in the same file
 - Several notebooks (one per topic or project): create and switch in one click; screenshots are saved next to each notebook
+- Go back to anything you saved and edit or delete it, without digging through the Markdown file
 - Verified in ChatGPT, WeChat, Chrome and Terminal
 
 ![The bar after selecting text in Typora](docs/images/bar.png)
@@ -85,9 +86,10 @@ There is no Dock icon. After launch you get **a bar at the bottom of the screen*
   - **记下当时在看** (record what I was looking at, on by default): saves the window title and URL of the app that was in front when you opened the note, e.g. the video page you are watching. Untick it to leave it out; the choice is remembered. The playback position is not recorded — type it if you need it.
   - **存入** (save to) at the bottom picks the notebook, or creates a new one.
 - **Notebooks** (⋯ → 存到笔记本, save to notebook): keep separate files for separate topics — today's reading in one, a video course in another. Click a notebook in the menu to switch; every later clip and note goes there, and the bar shows `→ name` when you have more than one. **新建笔记本…** (new notebook) asks for a name and creates a folder `<name>/` with `<name>.md` inside, next to your first notebook by default (click 位置… to choose another place; it is remembered). **管理笔记本** (manage) can add an existing `.md` file, show the current one in Finder, or remove it from the list (files are never deleted). Undo always removes from the notebook the entry went to.
+- **Edit / delete earlier records** (⋯ → 改 / 删以前的记录…): a window lists every record in the notebook, newest first, read from the file itself (so records you edited in Obsidian or saved long ago are there too). Pick one, edit it on the right and click 保存修改 (save changes, ⌘S), or 删除这条… (delete). The menu at the top switches notebooks. You edit the record's Markdown as it is in the file: removing an `![](…)` line removes that image (the image file is deleted if nothing else links to it). Only that record is rewritten; if it was changed elsewhere after you opened it, nothing is overwritten — the window reloads it so you can edit again.
 - **Pin** (📌): filled blue = the bar stays above all windows. Click to unpin; other windows can then cover it, and clicking the bar brings it back. The choice is remembered.
 - **Expand** (⌃): shows the full text above the bar.
-- **More** (⋯): write a note, switch / create notebooks, open the current notebook, undo the last save, copy the full text, paste manually from the clipboard, clear the preview, pause/resume, pin/unpin, show/hide the bar, test-read the current selection, settings, quit. The menu bar icon has the same menu.
+- **More** (⋯): write a note, edit / delete earlier records, switch / create notebooks, open the current notebook, undo the last save, copy the full text, paste manually from the clipboard, clear the preview, pause/resume, pin/unpin, show/hide the bar, test-read the current selection, settings, quit. The menu bar icon has the same menu.
 - Drag the bar anywhere, or drag its left/right edge to resize (wider = more preview text; the buttons stay on the right). Position and width are remembered. The bar turns translucent while paused.
 
 ### UI labels
@@ -98,6 +100,7 @@ There is no Dock icon. After launch you get **a bar at the bottom of the screen*
 | 记灵感 / 贴截图… / 附上横条上的划词 | Write a note / paste a screenshot… / Attach the clip on the bar |
 | 记下当时在看 / 存入 | Record what I was looking at / Save to |
 | 存到笔记本 / 新建笔记本… / 管理笔记本 | Save to notebook / New notebook… / Manage notebooks |
+| 改 / 删以前的记录… / 保存修改 / 删除这条… / 还原 | Edit / delete earlier records… / Save changes / Delete… / Revert |
 | 打开「…」 | Open the current notebook |
 | 撤销 / 撤销保存 | Undo / Undo the last save |
 | 复制当前全文 | Copy the full text |

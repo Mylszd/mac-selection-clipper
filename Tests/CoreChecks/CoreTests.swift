@@ -308,4 +308,60 @@ extension CoreTests {
         XCTAssertNil(NotebookList.sanitizedName(" ... "))
         XCTAssertEqual(NotebookList.newNotebookFile(root: URL(fileURLWithPath: "/r"), name: "视频").path, "/r/视频/视频.md")
     }
+    func testInboxEntriesEditAndDeleteKeepTheRestOfTheFile() throws {
+        let utc = TimeZone(identifier: "UTC")!
+        let date = Date(timeIntervalSince1970: 0)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = InboxFileStore(fileURL: dir.appendingPathComponent("读书/读书.md"))
+        let a = ClipRecord(capturedAt: date, sourceApp: "Safari", sourceBundleID: "com.apple.Safari", text: "第一段\n第二段")
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 1])
+        let b = ClipRecord.note("想法", images: [(png, "png")], at: date)
+        let c = ClipRecord.note("第三条", at: date)
+        try store.append(a); try store.append(b)
+        // The user writes between records; that text belongs to no record and must survive.
+        let handle = try FileHandle(forWritingTo: store.fileURL); try handle.seekToEnd(); try handle.write(contentsOf: Data("\n我自己的整理\n".utf8)); try handle.close()
+        try store.append(c)
+        var entries = try store.readEntries()
+        XCTAssertEqual(entries.map(\.id), [a.id, b.id, c.id])
+        XCTAssertEqual(entries[0].source, "> 来源：Safari")
+        XCTAssertEqual(entries[0].body, "> 第一段\n> 第二段")
+        XCTAssertEqual(entries[0].preview, "第一段")
+        XCTAssertEqual(entries[1].imageNames, [b.images![0].name])
+        XCTAssertTrue(entries[1].heading.hasSuffix("· 灵感"))
+        _ = utc
+        // Edit: only the body of that record changes.
+        let before = try String(contentsOf: store.fileURL, encoding: .utf8)
+        try XCTAssertEqual(try store.replace(entries[0], body: "> 改过的\n\n补一句"), .done)
+        var text = try String(contentsOf: store.fileURL, encoding: .utf8)
+        XCTAssertEqual(text, before.replacingOccurrences(of: "> 第一段\n> 第二段", with: "> 改过的\n\n补一句"))
+        // A stale copy (read before the edit) is refused.
+        try XCTAssertEqual(try store.replace(entries[0], body: "旧"), .modified)
+        try XCTAssertEqual(try store.delete(entries[0]), .modified)
+        entries = try store.readEntries()
+        XCTAssertEqual(entries[0].body, "> 改过的\n\n补一句")
+        // Removing the image line from a note deletes the now-unlinked image file.
+        let image = store.imagesDirectory.appendingPathComponent(b.images![0].name)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: image.path))
+        try XCTAssertEqual(try store.replace(entries[1], body: "> 想法（无图）"), .done)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: image.path))
+        // Delete: the record, its blank line and rule go; the user's text and other records stay.
+        entries = try store.readEntries()
+        try XCTAssertEqual(try store.delete(entries[1]), .done)
+        text = try String(contentsOf: store.fileURL, encoding: .utf8)
+        XCTAssertFalse(text.contains("想法（无图）")); XCTAssertTrue(text.contains("我自己的整理")); XCTAssertTrue(text.contains("第三条"))
+        XCTAssertFalse(text.contains("---\n\n---"))
+        try XCTAssertEqual(try store.delete(entries[1]), .notFound)
+        try XCTAssertEqual(try store.readEntries().map(\.id), [a.id, c.id])
+        // Deleting the untouched last record restores the file exactly as before it was appended.
+        let c2 = ClipRecord.note("再一条", at: date)
+        let beforeAppend = try String(contentsOf: store.fileURL, encoding: .utf8)
+        try store.append(c2)
+        try XCTAssertEqual(try store.delete(try store.readEntries().last!), .done)
+        try XCTAssertEqual(try String(contentsOf: store.fileURL, encoding: .utf8), beforeAppend)
+        // Bodies that would split a record are refused.
+        XCTAssertNil(InboxEntry.problem(withBody: "> ok"))
+        XCTAssertTrue(InboxEntry.problem(withBody: "### 新标题") != nil)
+        XCTAssertTrue(InboxEntry.problem(withBody: "  \n ") != nil)
+    }
 }

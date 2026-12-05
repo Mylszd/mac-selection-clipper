@@ -38,7 +38,8 @@ let cases: [(String, () throws -> Void)] = [
     ("inbox undo removes only the untouched entry", tests.testInboxRemoveUndoesOnlyTheUntouchedEntry),
     ("note entry, attached excerpt, undo", tests.testNoteEntryWithAndWithoutExcerptAndUndo),
     ("note images and context: files, retry, undo", tests.testNoteWithImagesAndContextWritesFilesAndUndoRemovesThem),
-    ("notebook list select/remove/names", tests.testNotebookListSelectRemoveAndNames)
+    ("notebook list select/remove/names", tests.testNotebookListSelectRemoveAndNames),
+    ("inbox entries: read, edit, delete, keep the rest", tests.testInboxEntriesEditAndDeleteKeepTheRestOfTheFile)
 ]
 for (name, run) in cases {
     let before = failures

@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var pinButton: NSButton!
     var noteButton: NSButton!
     var noteWindow: NoteWindowController?
+    var recordsWindow: RecordsWindowController?
     var pinned: Bool {
         get { UserDefaults.standard.object(forKey: "barPinned") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "barPinned") }
@@ -102,6 +103,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         capture.onDiagnostic = { message in if UserDefaults.standard.bool(forKey: "diagnostics") { NSLog("mouse %@", message) } }
         capture.start(); panel.orderFrontRegardless(); panel.invalidateShadow()
         renderIdle(); refreshPermissions()
+        // Development check of the records window without clicking menus (never passed in normal use).
+        if ProcessInfo.processInfo.arguments.contains("--open-records") { DispatchQueue.main.async { self.showRecords() } }
         // Refresh permission status only, never scan foreground text on a timer.
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refreshPermissions() }
     }
@@ -321,6 +324,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(item)
         }
         add("记灵感 / 贴截图…", #selector(showNote), symbol: "square.and.pencil")
+        add("改 / 删以前的记录…", #selector(showRecords), symbol: "list.bullet.rectangle")
         addNotebookItems(to: menu)
         add("打开「\(notebookName)」", #selector(openInbox), symbol: "book")
         add("复制当前全文", #selector(copyPreview), symbol: "doc.on.doc", enabled: state.preview != nil)
@@ -455,6 +459,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if noteWindow == nil { noteWindow = NoteWindowController(owner: self) }
         noteWindow?.show(near: panel.frame, excerpt: state.preview)
     }
+    @objc func showRecords() {
+        if recordsWindow == nil { recordsWindow = RecordsWindowController(owner: self) }
+        recordsWindow?.show(near: panel.frame)
+    }
+    /// After a record was rewritten or deleted in the records window: an undo of it would no longer
+    /// match, and a deleted one shown on the bar can be saved again.
+    func recordEdited(_ id: UUID, deleted: Bool) {
+        if lastSaved?.clip.id == id { lastSaved = nil }
+        if deleted, state.preview?.id == id { state.markUnsaved(id) }
+        updateSaveButton(); renderMeta()
+    }
     /// A typed note is saved like a selection: it becomes the bar's preview (so 已存 → 撤销 works) and is appended.
     func saveNote(_ clip: ClipRecord) {
         capture.invalidate(); state.setManualPreview(clip); renderPreview(clip, method: nil)
@@ -508,9 +523,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let clip = ClipRecord(sourceApp: "手动粘贴", sourceBundleID: "manual", text: text)
         state.setManualPreview(clip); renderPreview(clip, method: nil)
     }
-    @objc func openInbox() {
-        let url = inboxURL
-        do { try inbox.ensureFile() } catch { showMeta("无法创建摘录文件：\(error.localizedDescription)", tone: .warning); return }
+    @objc func openInbox() { openNotebookFile(inbox) }
+    func openNotebookFile(_ store: InboxFileStore) {
+        let url = store.fileURL
+        do { try store.ensureFile() } catch { showMeta("无法创建摘录文件：\(error.localizedDescription)", tone: .warning); return }
         var components = URLComponents(); components.scheme = "obsidian"; components.host = "open"
         components.queryItems = [URLQueryItem(name: "path", value: url.path)]
         if let obsidian = components.url, NSWorkspace.shared.urlForApplication(toOpen: obsidian) != nil, Self.isInsideObsidianVault(url) {

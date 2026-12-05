@@ -40,7 +40,7 @@ Builds arm64 and x86_64 separately (`--triple`, which works with the Command Lin
 ./scripts/test.sh     # = swift run CoreChecks
 ```
 
-Apple's Command Line Tools ship without XCTest, so `Tests/CoreChecks` is a plain executable with a few XCTest-style assertion helpers (`Tests/CoreChecks/main.swift`). It covers the pure logic in `ClipperCore` and `ClipperClipboard` — selection state and latest-wins sequencing, the mouse gesture filter, the save ledger, the inbox file format and idempotency, note images and undo, the notebook list, pasteboard archiving and the copy-fallback policy — and exits non-zero on failure.
+Apple's Command Line Tools ship without XCTest, so `Tests/CoreChecks` is a plain executable with a few XCTest-style assertion helpers (`Tests/CoreChecks/main.swift`). It covers the pure logic in `ClipperCore` and `ClipperClipboard` — selection state and latest-wins sequencing, the mouse gesture filter, the save ledger, the inbox file format and idempotency, note images and undo, reading back / editing / deleting records, the notebook list, pasteboard archiving and the copy-fallback policy — and exits non-zero on failure.
 
 These checks do **not** exercise Accessibility or real apps. Whether selection works in a given app can only be verified by hand with a real mouse; see [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
@@ -54,6 +54,7 @@ Sources/ClipperCore/            pure logic, no AppKit
   MouseSelectionGesture.swift   tells a selection drag/double-click from an ordinary click
   SaveLedger.swift              pending/failed frozen saves, independent of the live preview
   InboxFileStore.swift          appends entries (and note images) to the current notebook file; undo
+  InboxEntry.swift              reads records back from a notebook file; edit / delete one safely
   NotebookList.swift            notebooks to switch between, names, new-notebook paths
   MarkdownFileStore.swift       legacy one-file-per-clip store (kept; its UI is hidden)
   SelectionTextRange.swift      range helpers for AX string ranges
@@ -68,6 +69,7 @@ Sources/MacSelectionClipper/    the AppKit app
   ClipboardFallbackReader.swift Copy-menu / ⌘C fallback with clipboard restore
   CaptureCancellation.swift     cancels superseded captures
   NoteWindowController.swift    "记一条灵感" input window: text, pasted/dropped images, context, notebook picker
+  RecordsWindowController.swift "改 / 删以前的记录" window: list a notebook's records, edit or delete one
   SettingsWindowController.swift
   HistoryWindowController.swift legacy history window (menu entry hidden)
 Tests/CoreChecks/               test executable
